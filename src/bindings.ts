@@ -36,6 +36,16 @@ async function readBindingRecord(nickname: string): Promise<BindingRecord | unde
   return parseBindingValue(value);
 }
 
+async function restoreBindingValue(key: string, previous: unknown): Promise<void> {
+  if (previous === undefined) {
+    await LocalStorage.removeItem(key);
+    return;
+  }
+  if (typeof previous === "string" || typeof previous === "number" || typeof previous === "boolean") {
+    await LocalStorage.setItem(key, previous);
+  }
+}
+
 async function finishRename(oldKey: string, oldValue: string, newKey: string, newValue: string): Promise<void> {
   try {
     await LocalStorage.removeItem(oldKey);
@@ -124,6 +134,7 @@ export async function importBindings(
   }
 
   const existing = new Map((await readBindings()).map((binding) => [binding.nickname, binding]));
+  const planned: { key: string; previous: unknown; next: string; hasExisting: boolean }[] = [];
   let added = 0;
   let updated = 0;
   let skipped = parsed.skipped;
@@ -135,19 +146,41 @@ export async function importBindings(
       continue;
     }
 
-    await LocalStorage.setItem(
-      bindingPrefix + entry.nickname,
-      serializeBindingValue({
+    const key = bindingPrefix + entry.nickname;
+    planned.push({
+      key,
+      previous: await LocalStorage.getItem(key),
+      next: serializeBindingValue({
         kind: entry.kind,
         target: entry.target,
         pinned: entry.pinned,
         ...(entry.tag ? { tag: entry.tag } : {}),
         ...(entry.note ? { note: entry.note } : {}),
       }),
-    );
+      hasExisting,
+    });
+  }
 
-    if (hasExisting) updated += 1;
-    else added += 1;
+  const written: typeof planned = [];
+  try {
+    for (const item of planned) {
+      await LocalStorage.setItem(item.key, item.next);
+      written.push(item);
+      if (item.hasExisting) updated += 1;
+      else added += 1;
+    }
+  } catch (error) {
+    const warning = "Could not confirm the import. Check your shortcuts before retrying.";
+    try {
+      for (const item of [...written].reverse()) {
+        const current = await LocalStorage.getItem(item.key);
+        if (current !== item.next) continue;
+        await restoreBindingValue(item.key, item.previous);
+      }
+    } catch (rollbackError) {
+      throw new Error(warning, { cause: rollbackError });
+    }
+    throw error;
   }
 
   return { added, updated, skipped };
