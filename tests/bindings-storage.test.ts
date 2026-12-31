@@ -19,20 +19,14 @@ let store: Map<string, string | number | boolean>;
 
 beforeEach(() => {
   store = new Map();
-  LocalStorage.getItem.mockImplementation(async (key: string) =>
-    store.get(key),
-  );
-  LocalStorage.setItem.mockImplementation(
-    async (key: string, value: string | number | boolean) => {
-      store.set(key, value);
-    },
-  );
+  LocalStorage.getItem.mockImplementation(async (key: string) => store.get(key));
+  LocalStorage.setItem.mockImplementation(async (key: string, value: string | number | boolean) => {
+    store.set(key, value);
+  });
   LocalStorage.removeItem.mockImplementation(async (key: string) => {
     store.delete(key);
   });
-  LocalStorage.allItems.mockImplementation(async () =>
-    Object.fromEntries(store.entries()),
-  );
+  LocalStorage.allItems.mockImplementation(async () => Object.fromEntries(store.entries()));
 });
 
 describe("binding storage", () => {
@@ -216,9 +210,7 @@ describe("binding storage", () => {
         kind: "dm",
         target: dmId,
       }),
-    ).rejects.toThrow(
-      "Could not confirm the rename. Check both nicknames before retrying.",
-    );
+    ).rejects.toThrow("Could not confirm the rename. Check both nicknames before retrying.");
 
     expect(store.has("binding:old")).toBe(true);
     expect(store.has("binding:new")).toBe(true);
@@ -248,9 +240,7 @@ describe("binding storage", () => {
         kind: "dm",
         target: dmId,
       }),
-    ).rejects.toThrow(
-      "Could not confirm the rename. Check both nicknames before retrying.",
-    );
+    ).rejects.toThrow("Could not confirm the rename. Check both nicknames before retrying.");
     expect(store.get("binding:old")).toBe(concurrentOld);
     expect(store.has("binding:new")).toBe(true);
 
@@ -277,9 +267,7 @@ describe("binding storage", () => {
         kind: "dm",
         target: dmId,
       }),
-    ).rejects.toThrow(
-      "Could not confirm the rename. Check both nicknames before retrying.",
-    );
+    ).rejects.toThrow("Could not confirm the rename. Check both nicknames before retrying.");
     expect(store.get("binding:new")).toBe(concurrentNew);
   });
 
@@ -302,21 +290,56 @@ describe("binding storage", () => {
       target: guildId,
     });
 
-    expect(await resolveLaunchQuery(dmId)).toEqual(
-      buildLaunchTarget("server", guildId),
+    expect(await resolveLaunchQuery(dmId)).toEqual(buildLaunchTarget("server", guildId));
+    expect(await resolveLaunchQuery(guildId)).toEqual(buildLaunchTarget("dm", guildId));
+    expect(await resolveLaunchQuery(`@me/${dmId}`)).toEqual(buildLaunchTarget("dm", dmId));
+    expect(await resolveLaunchQuery(`user:${dmId}`)).toEqual(buildLaunchTarget("user", dmId));
+    expect(await resolveLaunchQuery(`server:${dmId}`)).toEqual(buildLaunchTarget("server", dmId));
+  });
+
+  it("opens explicit Discord shorthand even when a colon nickname is saved", async () => {
+    store.set(
+      "binding:invite:abcd-12",
+      JSON.stringify({
+        kind: "server",
+        target: guildId,
+        pinned: false,
+      }),
     );
-    expect(await resolveLaunchQuery(guildId)).toEqual(
-      buildLaunchTarget("dm", guildId),
+
+    expect(await readBindings()).toEqual([
+      {
+        nickname: "invite:abcd-12",
+        kind: "server",
+        target: guildId,
+        pinned: false,
+      },
+    ]);
+    expect(await resolveLaunchQuery("invite:AbCd-12")).toEqual(buildLaunchTarget("invite", "AbCd-12"));
+    expect(await resolveLaunchQuery("invite:abcd-12")).toEqual(buildLaunchTarget("invite", "abcd-12"));
+  });
+
+  it("still opens a legacy colon nickname when the query is not Discord shorthand", async () => {
+    store.set(
+      "binding:dev:general",
+      JSON.stringify({
+        kind: "dm",
+        target: dmId,
+        pinned: false,
+      }),
     );
-    expect(await resolveLaunchQuery(`@me/${dmId}`)).toEqual(
-      buildLaunchTarget("dm", dmId),
-    );
-    expect(await resolveLaunchQuery(`user:${dmId}`)).toEqual(
-      buildLaunchTarget("user", dmId),
-    );
-    expect(await resolveLaunchQuery(`server:${dmId}`)).toEqual(
-      buildLaunchTarget("server", dmId),
-    );
+
+    expect(await resolveLaunchQuery("dev:general")).toEqual(buildLaunchTarget("dm", dmId));
+  });
+
+  it("rejects new nicknames that contain a colon", async () => {
+    await expect(
+      upsertBinding({
+        nickname: "invite:abc",
+        kind: "invite",
+        target: "AbCd-12",
+      }),
+    ).rejects.toThrow("Invalid nickname or target");
   });
 
   it("imports shortcuts with skip-existing default and overwrite option", async () => {
@@ -341,18 +364,14 @@ describe("binding storage", () => {
       updated: 0,
       skipped: 2,
     });
-    expect(
-      (await readBindings()).find((item) => item.nickname === "design")?.tag,
-    ).toBe("Original");
+    expect((await readBindings()).find((item) => item.nickname === "design")?.tag).toBe("Original");
 
     expect(await importBindings(payload, { overwrite: true })).toEqual({
       added: 0,
       updated: 2,
       skipped: 1,
     });
-    expect(
-      (await readBindings()).find((item) => item.nickname === "design"),
-    ).toEqual({
+    expect((await readBindings()).find((item) => item.nickname === "design")).toEqual({
       nickname: "design",
       kind: "dm",
       target: dmId,
@@ -360,9 +379,83 @@ describe("binding storage", () => {
       tag: "Updated",
     });
 
-    await expect(importBindings("{broken")).rejects.toThrow(
-      "Invalid shortcuts JSON format.",
-    );
+    await expect(importBindings("{broken")).rejects.toThrow("Invalid shortcuts JSON format.");
+  });
+
+  it("rolls back earlier import writes when a later write fails", async () => {
+    const original = await upsertBinding({
+      nickname: "design",
+      kind: "channel",
+      target: `${guildId}/${channelId}`,
+      tag: "Original",
+    });
+
+    const payload = JSON.stringify({
+      version: 1,
+      shortcuts: [
+        { nickname: "design", kind: "dm", target: dmId, tag: "Updated" },
+        { nickname: "join", kind: "invite", target: "AbCd-12" },
+      ],
+    });
+
+    let writes = 0;
+    LocalStorage.setItem.mockImplementation(async (key: string, value: string | number | boolean) => {
+      writes += 1;
+      if (writes === 2) throw new Error("Write failed");
+      store.set(key, value);
+    });
+
+    await expect(importBindings(payload, { overwrite: true })).rejects.toThrow("Write failed");
+    expect(await readBindings()).toEqual([original]);
+    expect(store.has("binding:join")).toBe(false);
+  });
+
+  it("serializes concurrent pin and remove writes so a deleted nickname is never resurrected", async () => {
+    await upsertBinding({ nickname: "squad", kind: "dm", target: dmId });
+
+    let resumeRead!: () => void;
+    const pausedRead = new Promise<void>((resolve) => {
+      resumeRead = resolve;
+    });
+    const readStarted = new Promise<void>((resolve) => {
+      LocalStorage.getItem.mockImplementationOnce(async (key: string) => {
+        resolve();
+        await pausedRead;
+        return store.get(key);
+      });
+    });
+
+    const pinning = setBindingPinned("squad", true);
+    await readStarted;
+    const removing = removeBinding("squad");
+    resumeRead();
+    await Promise.all([pinning, removing]);
+
+    expect(await readBindings()).toEqual([]);
+  });
+
+  it("keeps a nickname deleted when pin is queued behind an in-flight removal", async () => {
+    await upsertBinding({ nickname: "squad", kind: "dm", target: dmId });
+
+    let resumeRemove!: () => void;
+    const pausedRemove = new Promise<void>((resolve) => {
+      resumeRemove = resolve;
+    });
+    const removeStarted = new Promise<void>((resolve) => {
+      LocalStorage.removeItem.mockImplementationOnce(async (key: string) => {
+        resolve();
+        await pausedRemove;
+        store.delete(key);
+      });
+    });
+
+    const removing = removeBinding("squad");
+    await removeStarted;
+    const pinning = setBindingPinned("squad", true);
+    resumeRemove();
+    await Promise.all([removing, pinning]);
+
+    expect(await readBindings()).toEqual([]);
   });
 
   it("returns nickname suggestions when a query does not match", async () => {

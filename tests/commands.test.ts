@@ -1,13 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { showFailureToast } from "@raycast/utils";
-import {
-  LocalStorage,
-  closeMainWindow,
-  getPreferenceValues,
-  open,
-  showHUD,
-  showToast,
-} from "./raycast-api";
+import { LocalStorage, closeMainWindow, getPreferenceValues, open, showHUD, showToast } from "./raycast-api";
 import chat from "../src/open-chat";
 import dms from "../src/open-discord-dms";
 import { openModeStorageKey } from "../src/launcher";
@@ -58,13 +51,9 @@ it("opens a saved channel nickname in desktop app mode and records its recent", 
   });
 
   await run("Design");
-  expect(open).toHaveBeenCalledWith(
-    `discord://-/channels/${guildId}/${channelId}`,
-  );
+  expect(open).toHaveBeenCalledWith(`discord://-/channels/${guildId}/${channelId}`);
   expect(LocalStorage.setItem).toHaveBeenCalledWith(
-    expect.stringMatching(
-      new RegExp(`^recent:channel:${guildId}/${channelId}:[0-9a-f-]{36}$`),
-    ),
+    expect.stringMatching(new RegExp(`^recent:channel:${guildId}/${channelId}:[0-9a-f-]{36}$`)),
     expect.any(Number),
   );
   expect(closeMainWindow).toHaveBeenCalledOnce();
@@ -85,10 +74,7 @@ it("opens a saved DM nickname in browser mode with the chosen browser", async ()
   });
 
   await run("squad");
-  expect(open).toHaveBeenCalledWith(
-    `https://discord.com/channels/@me/${dmId}`,
-    browser,
-  );
+  expect(open).toHaveBeenCalledWith(`https://discord.com/channels/@me/${dmId}`, browser);
   expect(LocalStorage.setItem).toHaveBeenCalledWith(
     expect.stringMatching(new RegExp(`^recent:dm:${dmId}:[0-9a-f-]{36}$`)),
     expect.any(Number),
@@ -110,10 +96,7 @@ it("opens an invite link in desktop app and web modes", async () => {
   };
   getPreferenceValues.mockReturnValue({ openIn: "web", browser });
   await run("invite:AbCd-12");
-  expect(open).toHaveBeenCalledWith(
-    "https://discord.com/invite/AbCd-12",
-    browser,
-  );
+  expect(open).toHaveBeenCalledWith("https://discord.com/invite/AbCd-12", browser);
 });
 
 it("suggests close nicknames when a shortcut is not found", async () => {
@@ -162,22 +145,16 @@ it("keeps a failed launch out of recents", async () => {
 
 it("toggles open mode between desktop app and web browser", async () => {
   const store = new Map<string, string>();
-  LocalStorage.getItem.mockImplementation(async (key: string) =>
-    store.get(key),
-  );
-  LocalStorage.setItem.mockImplementation(
-    async (key: string, value: string) => {
-      store.set(key, value);
-    },
-  );
+  LocalStorage.getItem.mockImplementation(async (key: string) => store.get(key));
+  LocalStorage.setItem.mockImplementation(async (key: string, value: string) => {
+    store.set(key, value);
+  });
   LocalStorage.removeItem.mockImplementation(async (key: string) => {
     store.delete(key);
   });
 
   await toggleMode();
-  expect(store.get(openModeStorageKey)).toBe(
-    JSON.stringify({ mode: "web", basedOnPref: "app" }),
-  );
+  expect(store.get(openModeStorageKey)).toBe(JSON.stringify({ mode: "web", basedOnPref: "app" }));
   expect(showHUD).toHaveBeenLastCalledWith("Discord Shortcuts: Web Browser");
 
   await toggleMode();
@@ -191,9 +168,7 @@ it("honors a toggled override and resets when the preference changes", async () 
     path: "/Applications/Example.app",
   };
   getPreferenceValues.mockReturnValue({ openIn: "app", browser });
-  LocalStorage.getItem.mockResolvedValue(
-    JSON.stringify({ mode: "web", basedOnPref: "app" }),
-  );
+  LocalStorage.getItem.mockResolvedValue(JSON.stringify({ mode: "web", basedOnPref: "app" }));
   LocalStorage.allItems.mockResolvedValue({
     "binding:squad": JSON.stringify({
       kind: "dm",
@@ -203,25 +178,26 @@ it("honors a toggled override and resets when the preference changes", async () 
   });
 
   await run("squad");
-  expect(open).toHaveBeenLastCalledWith(
-    `https://discord.com/channels/@me/${dmId}`,
-    browser,
-  );
+  expect(open).toHaveBeenLastCalledWith(`https://discord.com/channels/@me/${dmId}`, browser);
 
   await dms();
-  expect(open).toHaveBeenLastCalledWith(
-    "https://discord.com/channels/@me",
-    browser,
-  );
+  expect(open).toHaveBeenLastCalledWith("https://discord.com/channels/@me", browser);
 
-  // Stale override created under "app" should be ignored once preference changes to "web".
+  // Stale override created under "app" should be cleared once preference changes to "web".
   getPreferenceValues.mockReturnValue({ openIn: "web", browser });
-  LocalStorage.getItem.mockResolvedValue(
-    JSON.stringify({ mode: "app", basedOnPref: "app" }),
-  );
+  const store = new Map<string, string>([[openModeStorageKey, JSON.stringify({ mode: "app", basedOnPref: "app" })]]);
+  LocalStorage.getItem.mockImplementation(async (key: string) => store.get(key));
+  LocalStorage.setItem.mockImplementation(async (key: string, value: string) => {
+    store.set(key, value);
+  });
+  LocalStorage.removeItem.mockImplementation(async (key: string) => {
+    store.delete(key);
+  });
   await dms();
-  expect(open).toHaveBeenLastCalledWith(
-    "https://discord.com/channels/@me",
-    browser,
-  );
+  expect(open).toHaveBeenLastCalledWith("https://discord.com/channels/@me", browser);
+  expect(store.has(openModeStorageKey)).toBe(false);
+
+  getPreferenceValues.mockReturnValue({ openIn: "app", browser });
+  await dms();
+  expect(open).toHaveBeenLastCalledWith("discord://-/channels/@me");
 });

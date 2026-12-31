@@ -126,67 +126,27 @@ describe("target normalizers", () => {
   });
 
   it("rejects unrelated hosts, malformed paths, and wrong shapes", () => {
-    expect(
-      normalizeDmTarget(`https://discord.com@example.org/channels/@me/${dmId}`),
-    ).toBeUndefined();
-    expect(
-      normalizeDmTarget(`https://discord.com.example.org/channels/@me/${dmId}`),
-    ).toBeUndefined();
-    expect(
-      resolveDirectTarget(
-        `https://discord.com@example.org/channels/@me/${dmId}`,
-      ),
-    ).toBeUndefined();
-    expect(
-      resolveDirectTarget(
-        `https://discord.com.example.org/channels/@me/${dmId}`,
-      ),
-    ).toBeUndefined();
-    expect(
-      normalizeInviteTarget("https://discord.gg@example.org/AbCd-12"),
-    ).toBeUndefined();
-    expect(
-      normalizeInviteTarget("https://discord.gg@example.org/invite/AbCd-12"),
-    ).toBeUndefined();
-    expect(
-      normalizeInviteTarget("https://discord.gg.example.org/AbCd-12"),
-    ).toBeUndefined();
-    expect(
-      normalizeInviteTarget("https://discord.com@example.org/invite/AbCd-12"),
-    ).toBeUndefined();
-    expect(
-      resolveDirectTarget("https://discord.gg@example.org/AbCd-12"),
-    ).toBeUndefined();
-    expect(
-      resolveDirectTarget("https://discord.gg.example.org/AbCd-12"),
-    ).toBeUndefined();
-    expect(
-      resolveDirectTarget("https://discord.com@example.org/invite/AbCd-12"),
-    ).toBeUndefined();
+    expect(normalizeDmTarget(`https://discord.com@example.org/channels/@me/${dmId}`)).toBeUndefined();
+    expect(normalizeDmTarget(`https://discord.com.example.org/channels/@me/${dmId}`)).toBeUndefined();
+    expect(resolveDirectTarget(`https://discord.com@example.org/channels/@me/${dmId}`)).toBeUndefined();
+    expect(resolveDirectTarget(`https://discord.com.example.org/channels/@me/${dmId}`)).toBeUndefined();
+    expect(normalizeInviteTarget("https://discord.gg@example.org/AbCd-12")).toBeUndefined();
+    expect(normalizeInviteTarget("https://discord.gg@example.org/invite/AbCd-12")).toBeUndefined();
+    expect(normalizeInviteTarget("https://discord.gg.example.org/AbCd-12")).toBeUndefined();
+    expect(normalizeInviteTarget("https://discord.com@example.org/invite/AbCd-12")).toBeUndefined();
+    expect(resolveDirectTarget("https://discord.gg@example.org/AbCd-12")).toBeUndefined();
+    expect(resolveDirectTarget("https://discord.gg.example.org/AbCd-12")).toBeUndefined();
+    expect(resolveDirectTarget("https://discord.com@example.org/invite/AbCd-12")).toBeUndefined();
     expect(normalizeInviteTarget("a")).toBeUndefined();
     expect(normalizeInviteTarget("bad code")).toBeUndefined();
     expect(isValidTarget("invite", "AbCd-12")).toBe(true);
     expect(isValidTarget("invite", "a")).toBe(false);
-    expect(
-      normalizeDmTarget(`https://example.org/channels/@me/${dmId}`),
-    ).toBeUndefined();
-    expect(
-      normalizeDmTarget(`discord://example.org/channels/@me/${dmId}`),
-    ).toBeUndefined();
-    expect(
-      normalizeDmTarget(`https://discord.com/channels/${guildId}/${channelId}`),
-    ).toBeUndefined();
-    expect(
-      normalizeServerTarget(`https://discord.com/channels/@me`),
-    ).toBeUndefined();
-    expect(
-      normalizeServerTarget(
-        `https://discord.com/channels/${guildId}/${channelId}`,
-      ),
-    ).toBeUndefined();
-    expect(
-      normalizeChannelTarget(`https://discord.com/channels/${guildId}`),
-    ).toBeUndefined();
+    expect(normalizeDmTarget(`https://example.org/channels/@me/${dmId}`)).toBeUndefined();
+    expect(normalizeDmTarget(`discord://example.org/channels/@me/${dmId}`)).toBeUndefined();
+    expect(normalizeDmTarget(`https://discord.com/channels/${guildId}/${channelId}`)).toBeUndefined();
+    expect(normalizeServerTarget(`https://discord.com/channels/@me`)).toBeUndefined();
+    expect(normalizeServerTarget(`https://discord.com/channels/${guildId}/${channelId}`)).toBeUndefined();
+    expect(normalizeChannelTarget(`https://discord.com/channels/${guildId}`)).toBeUndefined();
     expect(normalizeTarget("user", `server:${guildId}`)).toBeUndefined();
     expect(isValidTarget("channel", `${guildId}/short`)).toBe(false);
     expect(isValidTarget("channel", `${guildId}/${channelId}`)).toBe(true);
@@ -196,31 +156,17 @@ describe("target normalizers", () => {
 describe("URL builders and direct target resolution", () => {
   it("builds desktop app and web URLs for every kind", () => {
     expect(targetAppUrl("dm", dmId)).toBe(`discord://-/channels/@me/${dmId}`);
-    expect(targetWebUrl("dm", dmId)).toBe(
-      `https://discord.com/channels/@me/${dmId}`,
-    );
-    expect(targetAppUrl("channel", `${guildId}/${channelId}`)).toBe(
-      `discord://-/channels/${guildId}/${channelId}`,
-    );
+    expect(targetWebUrl("dm", dmId)).toBe(`https://discord.com/channels/@me/${dmId}`);
+    expect(targetAppUrl("channel", `${guildId}/${channelId}`)).toBe(`discord://-/channels/${guildId}/${channelId}`);
     expect(targetWebUrl("channel", `${guildId}/${channelId}`)).toBe(
       `https://discord.com/channels/${guildId}/${channelId}`,
     );
     expect(targetAppUrl("user", userId)).toBe(`discord://-/users/${userId}`);
-    expect(targetWebUrl("user", userId)).toBe(
-      `https://discord.com/users/${userId}`,
-    );
-    expect(targetAppUrl("server", guildId)).toBe(
-      `discord://-/channels/${guildId}`,
-    );
-    expect(targetWebUrl("server", guildId)).toBe(
-      `https://discord.com/channels/${guildId}`,
-    );
-    expect(targetAppUrl("invite", "AbCd-12")).toBe(
-      "discord://-/invite/AbCd-12",
-    );
-    expect(targetWebUrl("invite", "AbCd-12")).toBe(
-      "https://discord.com/invite/AbCd-12",
-    );
+    expect(targetWebUrl("user", userId)).toBe(`https://discord.com/users/${userId}`);
+    expect(targetAppUrl("server", guildId)).toBe(`discord://-/channels/${guildId}`);
+    expect(targetWebUrl("server", guildId)).toBe(`https://discord.com/channels/${guildId}`);
+    expect(targetAppUrl("invite", "AbCd-12")).toBe("discord://-/invite/AbCd-12");
+    expect(targetWebUrl("invite", "AbCd-12")).toBe("https://discord.com/invite/AbCd-12");
   });
 
   it("detects explicit links without classifying bare snowflakes or words", () => {
@@ -234,11 +180,7 @@ describe("URL builders and direct target resolution", () => {
       kind: "dm",
       target: dmId,
     });
-    expect(
-      detectExplicitTarget(
-        `https://discord.com/channels/${guildId}/${channelId}/${messageId}`,
-      ),
-    ).toEqual({
+    expect(detectExplicitTarget(`https://discord.com/channels/${guildId}/${channelId}/${messageId}`)).toEqual({
       kind: "channel",
       target: `${guildId}/${channelId}`,
     });
@@ -266,15 +208,9 @@ describe("URL builders and direct target resolution", () => {
 
   it("resolves bare snowflakes as DMs, explicit invites, and rejects invalid queries", () => {
     expect(resolveDirectTarget(dmId)).toEqual(buildLaunchTarget("dm", dmId));
-    expect(resolveDirectTarget(`server:${guildId}`)).toEqual(
-      buildLaunchTarget("server", guildId),
-    );
-    expect(resolveDirectTarget("https://discord.gg/AbCd-12")).toEqual(
-      buildLaunchTarget("invite", "AbCd-12"),
-    );
-    expect(resolveDirectTarget("invite:AbCd-12")).toEqual(
-      buildLaunchTarget("invite", "AbCd-12"),
-    );
+    expect(resolveDirectTarget(`server:${guildId}`)).toEqual(buildLaunchTarget("server", guildId));
+    expect(resolveDirectTarget("https://discord.gg/AbCd-12")).toEqual(buildLaunchTarget("invite", "AbCd-12"));
+    expect(resolveDirectTarget("invite:AbCd-12")).toEqual(buildLaunchTarget("invite", "AbCd-12"));
     expect(resolveDirectTarget("AbCd-12")).toBeUndefined();
     expect(resolveDirectTarget("https://example.org/test")).toBeUndefined();
     expect(resolveDirectTarget("general")).toBeUndefined();
