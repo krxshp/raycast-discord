@@ -8,6 +8,7 @@ import {
   nicknameFromStorageKey,
   normalizeNickname,
   normalizeNote,
+  normalizeStoredNickname,
   normalizeTag,
   noteMaxLength,
   parseBindingValue,
@@ -24,23 +25,25 @@ const channelId = "345678901234567890";
 describe("normalization", () => {
   it("normalizes case and internal whitespace for nicknames", () => {
     expect(normalizeNickname("  Design   Team ")).toBe("design team");
-    expect(normalizeNickname("dev:general_1")).toBe("dev:general_1");
+    expect(normalizeNickname("dev_general_1")).toBe("dev_general_1");
   });
 
-  it("rejects empty, overlong, or invalid nicknames", () => {
+  it("rejects empty, overlong, invalid, or colon nicknames", () => {
     expect(normalizeNickname("")).toBeUndefined();
     expect(normalizeNickname("-bad")).toBeUndefined();
     expect(normalizeNickname("a".repeat(41))).toBeUndefined();
     expect(normalizeNickname("bad/name")).toBeUndefined();
+    expect(normalizeNickname("invite:abc")).toBeUndefined();
+    expect(normalizeNickname("dev:general_1")).toBeUndefined();
+    expect(normalizeStoredNickname("invite:abc")).toBe("invite:abc");
+    expect(nicknameFromStorageKey("binding:invite:abc")).toBe("invite:abc");
   });
 
   it("normalizes tags and notes and caps length", () => {
     expect(normalizeTag("  Core   Team  ")).toBe("Core Team");
     expect(normalizeTag("   ")).toBeUndefined();
     expect(normalizeTag("x".repeat(25))).toBeUndefined();
-    expect(normalizeNote("  Acme   Server · #design  ")).toBe(
-      "Acme Server · #design",
-    );
+    expect(normalizeNote("  Acme   Server · #design  ")).toBe("Acme Server · #design");
     expect(normalizeNote("   ")).toBeUndefined();
     expect(normalizeNote("x".repeat(noteMaxLength + 1))).toBeUndefined();
   });
@@ -79,21 +82,9 @@ describe("serialization and collection", () => {
     expect(nicknameFromStorageKey("recent:dm:123")).toBeUndefined();
     expect(nicknameFromStorageKey("binding:Upper")).toBeUndefined();
     expect(parseBindingValue("not-json")).toBeUndefined();
-    expect(
-      parseBindingValue(
-        JSON.stringify({ kind: "invalid", target: dmId, pinned: false }),
-      ),
-    ).toBeUndefined();
-    expect(
-      parseBindingValue(
-        JSON.stringify({ kind: "dm", target: "123", pinned: false }),
-      ),
-    ).toBeUndefined();
-    expect(
-      parseBindingValue(
-        JSON.stringify({ kind: "dm", target: dmId, pinned: "yes" }),
-      ),
-    ).toBeUndefined();
+    expect(parseBindingValue(JSON.stringify({ kind: "invalid", target: dmId, pinned: false }))).toBeUndefined();
+    expect(parseBindingValue(JSON.stringify({ kind: "dm", target: "123", pinned: false }))).toBeUndefined();
+    expect(parseBindingValue(JSON.stringify({ kind: "dm", target: dmId, pinned: "yes" }))).toBeUndefined();
 
     const collected = collectBindings({
       "binding:zeta": serializeBindingValue({
@@ -170,12 +161,8 @@ describe("serialization and collection", () => {
   });
 
   it("finds bindings by normalized nickname", () => {
-    const bindings = [
-      { nickname: "design team", kind: "dm" as const, target: dmId, pinned: false },
-    ];
-    expect(findBindingByNickname(bindings, "  Design  Team ")).toEqual(
-      bindings[0],
-    );
+    const bindings = [{ nickname: "design team", kind: "dm" as const, target: dmId, pinned: false }];
+    expect(findBindingByNickname(bindings, "  Design  Team ")).toEqual(bindings[0]);
     expect(findBindingByNickname(bindings, "other")).toBeUndefined();
   });
 
@@ -187,11 +174,7 @@ describe("serialization and collection", () => {
       { nickname: "product-design", kind: "dm" as const, target: dmId, pinned: false },
       { nickname: "design-qa", kind: "dm" as const, target: dmId, pinned: false },
     ];
-    expect(suggestNicknames(bindings, "  DES ")).toEqual([
-      "design",
-      "design-ops",
-      "design-qa",
-    ]);
+    expect(suggestNicknames(bindings, "  DES ")).toEqual(["design", "design-ops", "design-qa"]);
     expect(suggestNicknames(bindings, "team")).toEqual(["team-design"]);
     expect(suggestNicknames(bindings, "   ")).toEqual([]);
   });
@@ -253,6 +236,11 @@ describe("export and import helpers", () => {
             pinned: true,
             note: "  Welcome  ",
           },
+          {
+            nickname: "invite:abc",
+            kind: "invite",
+            target: "JoinMe-9",
+          },
         ]),
       ),
     ).toEqual({
@@ -266,7 +254,7 @@ describe("export and import helpers", () => {
           note: "Welcome",
         },
       ],
-      skipped: 3,
+      skipped: 4,
     });
   });
 

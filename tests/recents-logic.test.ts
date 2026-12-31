@@ -19,9 +19,7 @@ describe("recents logic", () => {
       kind: "dm",
       target: dmId,
     });
-    expect(
-      parseRecentStorageKey(`recent:channel:${guildId}/${channelId}`),
-    ).toEqual({
+    expect(parseRecentStorageKey(`recent:channel:${guildId}/${channelId}`)).toEqual({
       kind: "channel",
       target: `${guildId}/${channelId}`,
     });
@@ -29,9 +27,7 @@ describe("recents logic", () => {
       kind: "dm",
       target: dmId,
     });
-    expect(
-      parseRecentStorageKey(`recent:channel:${guildId}/${channelId}:${uuidB}`),
-    ).toEqual({
+    expect(parseRecentStorageKey(`recent:channel:${guildId}/${channelId}:${uuidB}`)).toEqual({
       kind: "channel",
       target: `${guildId}/${channelId}`,
     });
@@ -85,9 +81,7 @@ describe("recents logic", () => {
 
     const { recents, staleKeys } = collectRecents(items);
     expect(recents).toHaveLength(recentLimit);
-    expect(recents[0].target).toBe(
-      String(100000000000000000n + BigInt(recentLimit + 2)),
-    );
+    expect(recents[0].target).toBe(String(100000000000000000n + BigInt(recentLimit + 2)));
     expect(staleKeys).toHaveLength(3);
   });
 });
