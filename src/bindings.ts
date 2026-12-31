@@ -8,13 +8,20 @@ import {
   normalizeBindingTarget,
   normalizeNickname,
   normalizeNote,
+  normalizeStoredNickname,
   normalizeTag,
   parseBindingValue,
   parseImportPayload,
   serializeBindingValue,
   suggestNicknames,
 } from "./bindings-logic";
-import { buildLaunchTarget, DiscordTargetKind, LaunchTarget, resolveDirectTarget } from "./discord";
+import {
+  buildLaunchTarget,
+  detectExplicitTarget,
+  DiscordTargetKind,
+  LaunchTarget,
+  resolveDirectTarget,
+} from "./discord";
 
 export type { Binding, DiscordTargetKind };
 export {
@@ -24,6 +31,7 @@ export {
   nicknameMaxLength,
   normalizeNickname,
   normalizeNote,
+  normalizeStoredNickname,
   normalizeTag,
   noteMaxLength,
   parseImportPayload,
@@ -86,7 +94,7 @@ export async function upsertBinding(input: {
     throw new Error("Invalid nickname or target");
   }
 
-  const previous = normalizeNickname(input.previousNickname);
+  const previous = normalizeStoredNickname(input.previousNickname);
   const previousValue = previous ? await LocalStorage.getItem<string>(bindingPrefix + previous) : undefined;
   const existing = parseBindingValue(previousValue);
   if (input.previousNickname !== undefined && !existing) {
@@ -187,7 +195,7 @@ export async function importBindings(
 }
 
 export async function setBindingPinned(nickname: string, pinned: boolean): Promise<void> {
-  const key = normalizeNickname(nickname);
+  const key = normalizeStoredNickname(nickname);
   if (!key) return;
   const existing = await readBindingRecord(key);
   if (!existing) return;
@@ -195,7 +203,7 @@ export async function setBindingPinned(nickname: string, pinned: boolean): Promi
 }
 
 export async function removeBinding(nickname: string): Promise<void> {
-  const key = normalizeNickname(nickname);
+  const key = normalizeStoredNickname(nickname);
   if (!key) return;
   await LocalStorage.removeItem(bindingPrefix + key);
 }
@@ -207,6 +215,9 @@ export function bindingToLaunchTarget(binding: Binding): LaunchTarget {
 export async function resolveLaunchQueryWithSuggestions(
   query: string | undefined,
 ): Promise<{ target?: LaunchTarget; suggestions: string[] }> {
+  const explicit = detectExplicitTarget(query);
+  if (explicit) return { target: buildLaunchTarget(explicit.kind, explicit.target), suggestions: [] };
+
   const bindings = await readBindings();
   const binding = findBindingByNickname(bindings, query);
   if (binding) return { target: bindingToLaunchTarget(binding), suggestions: [] };
