@@ -8,6 +8,7 @@ import {
   normalizeBindingTarget,
   normalizeNickname,
   normalizeNote,
+  normalizeStoredNickname,
   normalizeTag,
   parseBindingValue,
   parseImportPayload,
